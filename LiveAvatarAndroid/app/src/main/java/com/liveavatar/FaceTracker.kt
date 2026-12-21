@@ -72,7 +72,7 @@ class FaceTracker(
                 return
             }
 
-            frameCounter++\n            if (frameCounter % 3 == 0 && gnmRegressor != null) {\n                val points = face.map { it.x() to it.y() }\n                gnmReady = runCatching {\n                    gnmRegressor.predict(inputBitmap, points)?.points?.size == 729\n                }.getOrDefault(false)\n            }\n\n            fun dist(a: Int, b: Int): Float {
+            frameCounter++\n            if (frameCounter % 3 == 0 && gnmRegressor != null) {\n                val points = face.map { it.x() to it.y() }\n                gnmReady = runCatching {\n                    gnmRegressor.predict(glrFrame, points)?.points?.size == 729\n                }.getOrDefault(false)\n            }\n            glrFrame.recycle()\n\n            fun dist(a: Int, b: Int): Float {
                 val dx = face[a].x() - face[b].x()
                 val dy = face[a].y() - face[b].y()
                 return sqrt(dx * dx + dy * dy)
