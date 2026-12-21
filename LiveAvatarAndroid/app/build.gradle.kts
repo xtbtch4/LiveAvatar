@@ -1,3 +1,5 @@
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -32,4 +34,33 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mediapipe:tasks-vision:0.10.21")
+}
+
+val faceLandmarkerFile = file("$projectDir/src/main/assets/face_landmarker.task")
+tasks.register("downloadFaceLandmarkerModel") {
+    outputs.file(faceLandmarkerFile)
+    doLast {
+        if (!faceLandmarkerFile.exists() || faceLandmarkerFile.length() < 1_000_000L) {
+            faceLandmarkerFile.parentFile.mkdirs()
+            val tempFile = file("$projectDir/src/main/assets/face_landmarker.task.download")
+            try {
+                URL("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task")
+                    .openStream().use { input ->
+                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                check(tempFile.length() > 1_000_000L) {
+                    "Downloaded MediaPipe model is incomplete"
+                }
+                check(tempFile.renameTo(faceLandmarkerFile)) {
+                    "Could not move downloaded MediaPipe model into assets"
+                }
+            } finally {
+                tempFile.delete()
+            }
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn("downloadFaceLandmarkerModel")
 }
