@@ -72,7 +72,7 @@ class FaceTracker(
                 return
             }
 
-            fun dist(a: Int, b: Int): Float {
+            frameCounter++\n            if (frameCounter % 3 == 0 && gnmRegressor != null) {\n                val points = face.map { it.x() to it.y() }\n                gnmReady = runCatching {\n                    gnmRegressor.predict(inputBitmap, points)?.points?.size == 729\n                }.getOrDefault(false)\n            }\n\n            fun dist(a: Int, b: Int): Float {
                 val dx = face[a].x() - face[b].x()
                 val dy = face[a].y() - face[b].y()
                 return sqrt(dx * dx + dy * dy)
@@ -99,12 +99,12 @@ class FaceTracker(
 
             onUpdate(
                 AvatarPose(yaw, pitch, roll, mouthOpen, blink),
-                "3D-аватар • лицо отслеживается • 478 точек"
+                if (gnmReady) "GNM GLR • 729 ориентиров • лицо отслеживается" else "MediaPipe • 478 точек • GNM GLR загружается/проверяется"
             )
         } catch (e: Exception) {
             onUpdate(AvatarPose(), "Ошибка трекинга: ${e.message}")
         }
     }
 
-    fun close() = landmarker.close()
+    fun close() {\n        landmarker.close()\n        gnmRegressor?.close()\n    }
 }
