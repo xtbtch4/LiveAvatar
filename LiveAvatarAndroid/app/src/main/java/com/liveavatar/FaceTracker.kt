@@ -58,15 +58,7 @@ class FaceTracker(
                 onUpdate(emptyList(), "Лицо не обнаружено")
             } else {
                 val points = face.map { Pair(it.x(), it.y()) }
-                val blend = result.faceBlendshapes().orElse(emptyList())
-                val active = blend.firstOrNull()?.categories()
-                    ?.filter { it.score() > 0.35f }
-                    ?.sortedByDescending { it.score() }
-                    ?.take(3)
-                    ?.joinToString { it.categoryName() }
-                    .orEmpty()
-                onUpdate(points, "Лицо отслеживается • ${points.size} точек" +
-                    if (active.isNotBlank()) "\nМимика: $active" else "")
+                onUpdate(points, "Лицо отслеживается • ${points.size} точек")
             }
         } catch (e: Exception) {
             onUpdate(emptyList(), "Ошибка трекинга: ${e.message}")
