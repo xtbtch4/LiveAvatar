@@ -122,8 +122,7 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         val pupilShift = (p.yaw * 0.10f).coerceIn(-0.07f, 0.07f)
         draw(-0.40f + pupilShift, 0.30f, 1.015f, 0.082f, 0.095f * eyeScale + 0.012f, 0.055f, 0.16f, 0.12f, 0.20f)
         draw(0.40f + pupilShift, 0.30f, 1.015f, 0.082f, 0.095f * eyeScale + 0.012f, 0.055f, 0.16f, 0.12f, 0.20f)
-        // Nose
-        draw(0f, -0.02f, 1.02f, 0.14f, 0.23f, 0.17f, 0.64f, 0.44f, 0.39f)
+        // Nose is sculpted directly into the continuous head mesh; no overlapping sphere.
         // Mouth: grows vertically when the real mouth opens
         val mouthHeight = 0.065f + p.mouthOpen.coerceIn(0f, 1f) * 0.23f
         draw(0f, -0.55f, 0.94f, 0.28f, mouthHeight, 0.075f, 0.20f, 0.055f, 0.075f)
