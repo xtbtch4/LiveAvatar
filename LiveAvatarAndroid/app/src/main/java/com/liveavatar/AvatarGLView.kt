@@ -117,18 +117,18 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         draw(0.98f, 0.02f, -0.02f, 0.16f, 0.27f, 0.16f, 0.62f, 0.43f, 0.38f)
         // Eyes and pupils
         val eyeScale = 1f - p.blink.coerceIn(0f, 1f) * 0.88f
-        draw(-0.40f, 0.31f, 0.715f, 0.19f, 0.145f * eyeScale + 0.018f, 0.065f, 0.96f, 0.95f, 0.90f)
-        draw(0.40f, 0.31f, 0.715f, 0.19f, 0.145f * eyeScale + 0.018f, 0.065f, 0.96f, 0.95f, 0.90f)
+        draw(-0.40f, 0.31f, 0.765f, 0.18f, 0.135f * eyeScale + 0.012f, 0.045f, 0.96f, 0.95f, 0.90f)
+        draw(0.40f, 0.31f, 0.765f, 0.18f, 0.135f * eyeScale + 0.012f, 0.045f, 0.96f, 0.95f, 0.90f)
         val pupilShift = (p.yaw * 0.10f).coerceIn(-0.07f, 0.07f)
-        draw(-0.40f + pupilShift, 0.30f, 0.785f, 0.075f, 0.085f * eyeScale + 0.01f, 0.035f, 0.16f, 0.12f, 0.20f)
-        draw(0.40f + pupilShift, 0.30f, 0.785f, 0.075f, 0.085f * eyeScale + 0.01f, 0.035f, 0.16f, 0.12f, 0.20f)
+        draw(-0.40f + pupilShift, 0.30f, 0.815f, 0.072f, 0.080f * eyeScale + 0.008f, 0.025f, 0.16f, 0.12f, 0.20f)
+        draw(0.40f + pupilShift, 0.30f, 0.815f, 0.072f, 0.080f * eyeScale + 0.008f, 0.025f, 0.16f, 0.12f, 0.20f)
         // Nose is sculpted directly into the continuous head mesh; no overlapping sphere.
         // Mouth: grows vertically when the real mouth opens
         val mouthHeight = 0.065f + p.mouthOpen.coerceIn(0f, 1f) * 0.23f
-        draw(0f, -0.55f, 0.735f, 0.25f, mouthHeight, 0.075f, 0.20f, 0.055f, 0.075f)
+        draw(0f, -0.55f, 0.715f, 0.22f, mouthHeight * 0.82f, 0.042f, 0.20f, 0.055f, 0.075f)
         // Brows
-        draw(-0.40f, 0.57f, 0.70f, 0.18f, 0.035f, 0.045f, 0.20f, 0.14f, 0.16f)
-        draw(0.40f, 0.57f, 0.70f, 0.18f, 0.035f, 0.045f, 0.20f, 0.14f, 0.16f)
+        draw(-0.40f, 0.57f, 0.735f, 0.17f, 0.045f, 0.025f, 0.20f, 0.14f, 0.16f)
+        draw(0.40f, 0.57f, 0.735f, 0.17f, 0.045f, 0.025f, 0.20f, 0.14f, 0.16f)
     }
 
 
