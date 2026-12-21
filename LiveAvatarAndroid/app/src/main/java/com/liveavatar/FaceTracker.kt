@@ -9,10 +9,12 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import java.nio.ByteBuffer
+import kotlin.math.atan2
+import kotlin.math.sqrt
 
 class FaceTracker(
     context: Context,
-    private val onUpdate: (List<Pair<Float, Float>>, String) -> Unit
+    private val onUpdate: (AvatarPose, String) -> Unit
 ) {
     private val landmarker: FaceLandmarker
 
@@ -57,9 +59,8 @@ class FaceTracker(
                 val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
                 Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
                     .also { bitmap.recycle() }
-            } else {
-                bitmap
-            }
+            } else bitmap
+
             val result = try {
                 landmarker.detect(BitmapImageBuilder(inputBitmap).build())
             } finally {
@@ -67,13 +68,41 @@ class FaceTracker(
             }
             val face = result.faceLandmarks().firstOrNull()
             if (face == null) {
-                onUpdate(emptyList(), "Лицо не обнаружено")
-            } else {
-                val points = face.map { Pair(it.x(), it.y()) }
-                onUpdate(points, "Лицо отслеживается • ${points.size} точек")
+                onUpdate(AvatarPose(), "Лицо не обнаружено")
+                return
             }
+
+            fun dist(a: Int, b: Int): Float {
+                val dx = face[a].x() - face[b].x()
+                val dy = face[a].y() - face[b].y()
+                return sqrt(dx * dx + dy * dy)
+            }
+            val eyeWidth = dist(33, 263).coerceAtLeast(0.001f)
+            val eyeMidY = (face[33].y() + face[263].y()) * 0.5f
+            val mouthMidY = (face[13].y() + face[14].y()) * 0.5f
+            val noseX = face[1].x()
+            val eyeMidX = (face[33].x() + face[263].x()) * 0.5f
+            val yaw = (((noseX - eyeMidX) / eyeWidth) * 2.1f).coerceIn(-0.75f, 0.75f)
+            val pitchRatio = (face[1].y() - eyeMidY) /
+                (mouthMidY - eyeMidY).coerceAtLeast(0.001f)
+            val pitch = ((pitchRatio - 0.48f) * 1.2f).coerceIn(-0.55f, 0.55f)
+            val roll = atan2(
+                face[263].y() - face[33].y(),
+                face[263].x() - face[33].x()
+            ).coerceIn(-0.65f, 0.65f)
+            val mouthRatio = dist(13, 14) / eyeWidth
+            val mouthOpen = ((mouthRatio - 0.025f) / 0.20f).coerceIn(0f, 1f)
+            val leftEye = dist(159, 145) / eyeWidth
+            val rightEye = dist(386, 374) / eyeWidth
+            val eyeOpen = (leftEye + rightEye) * 0.5f
+            val blink = (1f - eyeOpen / 0.14f).coerceIn(0f, 1f)
+
+            onUpdate(
+                AvatarPose(yaw, pitch, roll, mouthOpen, blink),
+                "3D-аватар • лицо отслеживается • 478 точек"
+            )
         } catch (e: Exception) {
-            onUpdate(emptyList(), "Ошибка трекинга: ${e.message}")
+            onUpdate(AvatarPose(), "Ошибка трекинга: ${e.message}")
         }
     }
 
