@@ -17,6 +17,9 @@ class FaceTracker(
     private val onUpdate: (AvatarPose, String) -> Unit
 ) {
     private val landmarker: FaceLandmarker
+    private val gnmRegressor = runCatching { GnmLandmarkRegressor(context) }.getOrNull()
+    private var frameCounter = 0
+    private var gnmReady = false
 
     init {
         val base = BaseOptions.builder()
@@ -72,7 +75,15 @@ class FaceTracker(
                 return
             }
 
-            frameCounter++\n            if (frameCounter % 3 == 0 && gnmRegressor != null) {\n                val points = face.map { it.x() to it.y() }\n                gnmReady = runCatching {\n                    gnmRegressor.predict(glrFrame, points)?.points?.size == 729\n                }.getOrDefault(false)\n            }\n            glrFrame.recycle()\n\n            fun dist(a: Int, b: Int): Float {
+            frameCounter++
+            if (frameCounter % 3 == 0 && gnmRegressor != null) {
+                gnmReady = runCatching {
+                    val points = face.map { it.x() to it.y() }
+                    gnmRegressor.predict(inputBitmap, points)?.points?.size == 729
+                }.getOrDefault(false)
+            }
+
+            fun dist(a: Int, b: Int): Float {
                 val dx = face[a].x() - face[b].x()
                 val dy = face[a].y() - face[b].y()
                 return sqrt(dx * dx + dy * dy)
@@ -106,5 +117,8 @@ class FaceTracker(
         }
     }
 
-    fun close() {\n        landmarker.close()\n        gnmRegressor?.close()\n    }
+    fun close() {
+        landmarker.close()
+        gnmRegressor?.close()
+    }
 }
