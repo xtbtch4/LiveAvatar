@@ -64,4 +64,9 @@ The A142 Android 16 device can be used for an on-device GLR Edge XXS feasibility
 
 ## Current state
 
-This file records the verified integration design. The existing MediaPipe tracker and primitive OpenGL head are still the active app implementation until the GNM stages above are actually ported and tested. No GNM model has yet been integrated into the APK.
+- Added `GnmLandmarkRegressor.kt`, a TensorFlow Lite wrapper for the GLR-Small `[1,448,448,3]` input and `[1,729,2]` / `[1,729,1]` outputs.
+- Added a Gradle pre-build task to fetch the ~33 MB GLR-Small v4 checkpoint from the official Hugging Face model repository.
+- `FaceTracker` now invokes GLR on a face ROI every third frame while retaining MediaPipe as the initial face detector and fallback.
+- The GLR points are currently validated by output shape and reported in the status line; they are **not yet driving the 3D mesh**.
+- The existing primitive OpenGL head remains active. GMR, GNM shape evaluation, and mesh deformation are not yet integrated.
+- GitHub Actions builds have been triggered for these commits. Do not treat the integration as build-verified until a run completes successfully and the APK is installed and tested on A142.
