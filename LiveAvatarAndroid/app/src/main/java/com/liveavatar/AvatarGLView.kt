@@ -215,9 +215,15 @@ private class HeadMesh(latitude: Int, longitude: Int) {
                     (((y + 0.27f) / 0.105f).let { it * it }))
                 val cheek = kotlin.math.exp(-(((kotlin.math.abs(x) - 0.48f) / 0.20f).let { it * it }) -
                     (((y + 0.18f) / 0.25f).let { it * it }))
-                val z = nz + front * (0.16f * bridge + 0.34f * tip + 0.075f * alae + 0.035f * cheek)
+                // Stronger integrated nose profile: bridge, rounded tip and both alae.
+                val z = nz + front * (0.27f * bridge + 0.62f * tip + 0.16f * alae + 0.025f * cheek)
                 positions.add(x); positions.add(y); positions.add(z)
-                val normal = floatArrayOf(nx, ny, nz + front * (0.34f * bridge + 0.62f * tip + 0.12f * alae))
+                // Approximate the surface normal so the nose catches light as a raised form.
+                val normal = floatArrayOf(
+                    nx - 0.18f * x * bridge,
+                    ny + 0.12f * (y + 0.20f) * tip,
+                    nz + front * (0.48f * bridge + 0.95f * tip + 0.24f * alae)
+                )
                 val length = kotlin.math.sqrt(normal.sumOf { (it * it).toDouble() }).toFloat().coerceAtLeast(0.001f)
                 normalData.add(normal[0] / length)
                 normalData.add(normal[1] / length)
