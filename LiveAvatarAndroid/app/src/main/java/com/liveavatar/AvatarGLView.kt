@@ -41,6 +41,7 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
     private var modelHandle = 0
     private var colorHandle = 0
     private lateinit var sphere: SphereMesh
+    private lateinit var headMesh: HeadMesh
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
@@ -85,6 +86,7 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         modelHandle = GLES20.glGetUniformLocation(program, "uModel")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
         sphere = SphereMesh(28, 36)
+        headMesh = HeadMesh(48, 64)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -107,7 +109,7 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         draw(0f, -1.20f, -0.42f, 0.38f, 0.58f, 0.34f, 0.52f, 0.34f, 0.28f)
         draw(0f, -2.02f, -0.48f, 1.28f, 0.72f, 0.42f, 0.22f, 0.27f, 0.42f)
         // Head
-        draw(0f, 0.05f, 0f, 1.02f, 1.35f, 0.78f, 0.72f, 0.55f, 0.48f)
+        drawHead()
         // Hair cap
         draw(0f, 1.08f, -0.16f, 0.96f, 0.42f, 0.70f, 0.12f, 0.10f, 0.18f)
         // Ears
@@ -128,6 +130,21 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         // Brows
         draw(-0.40f, 0.57f, 0.66f, 0.20f, 0.035f, 0.045f, 0.20f, 0.14f, 0.16f)
         draw(0.40f, 0.57f, 0.66f, 0.20f, 0.035f, 0.045f, 0.20f, 0.14f, 0.16f)
+    }
+
+
+    private fun drawHead() {
+        val part = FloatArray(16)
+        Matrix.setIdentityM(part, 0)
+        Matrix.translateM(part, 0, 0f, 0.05f, 0f)
+        Matrix.scaleM(part, 0, 1.02f, 1.35f, 0.78f)
+        val combined = FloatArray(16)
+        Matrix.multiplyMM(combined, 0, model, 0, part, 0)
+        Matrix.multiplyMM(mvp, 0, vp, 0, combined, 0)
+        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(modelHandle, 1, false, combined, 0)
+        GLES20.glUniform4f(colorHandle, 0.72f, 0.55f, 0.48f, 1f)
+        headMesh.draw(positionHandle, normalHandle)
     }
 
     private fun draw(x: Float, y: Float, z: Float, sx: Float, sy: Float, sz: Float, r: Float, g: Float, b: Float) {
@@ -165,6 +182,77 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         check(status[0] != 0) { GLES20.glGetProgramInfoLog(p) }
         return p
     }
+}
+
+
+private class HeadMesh(latitude: Int, longitude: Int) {
+    private val vertices: FloatBuffer
+    private val normals: FloatBuffer
+    private val indices: ShortBuffer
+    private val indexCount: Int
+
+    init {
+        val positions = ArrayList<Float>()
+        val normalData = ArrayList<Float>()
+        for (i in 0..latitude) {
+            val theta = Math.PI * i / latitude
+            val ny = cos(theta).toFloat()
+            val ring = sin(theta).toFloat()
+            for (j in 0..longitude) {
+                val phi = 2.0 * Math.PI * j / longitude
+                val nx = (ring * cos(phi)).toFloat()
+                val nz = (ring * sin(phi)).toFloat()
+                // Narrow the jaw and chin, while keeping the cranium broad.
+                val jaw = (1f - 0.19f * (1f - ny).coerceIn(0f, 1f))
+                val x = nx * jaw
+                val y = ny * 1.0f
+                // Project the nose bridge and tip into the same continuous surface.
+                val front = nz.coerceAtLeast(0f)
+                val bridge = kotlin.math.exp(-((x / 0.17f) * (x / 0.17f)) -
+                    (((y + 0.02f) / 0.48f) * ((y + 0.02f) / 0.48f)))
+                val tip = kotlin.math.exp(-((x / 0.22f) * (x / 0.22f)) -
+                    (((y + 0.18f) / 0.18f) * ((y + 0.18f) / 0.18f)))
+                val cheek = kotlin.math.exp(-(((kotlin.math.abs(x) - 0.48f) / 0.20f).let { it * it }) -
+                    (((y + 0.18f) / 0.25f).let { it * it }))
+                val z = nz + front * (0.12f * bridge + 0.20f * tip + 0.035f * cheek)
+                positions.add(x); positions.add(y); positions.add(z)
+                val normal = floatArrayOf(nx, ny, nz + front * (0.25f * bridge + 0.35f * tip))
+                val length = kotlin.math.sqrt(normal.sumOf { (it * it).toDouble() }).toFloat().coerceAtLeast(0.001f)
+                normalData.add(normal[0] / length)
+                normalData.add(normal[1] / length)
+                normalData.add(normal[2] / length)
+            }
+        }
+        val idx = ArrayList<Short>()
+        for (i in 0 until latitude) for (j in 0 until longitude) {
+            val a = i * (longitude + 1) + j
+            val b = a + longitude + 1
+            idx.add(a.toShort()); idx.add((a + 1).toShort()); idx.add(b.toShort())
+            idx.add((a + 1).toShort()); idx.add((b + 1).toShort()); idx.add(b.toShort())
+        }
+        vertices = floatBuffer(positions.toFloatArray())
+        normals = floatBuffer(normalData.toFloatArray())
+        indices = ByteBuffer.allocateDirect(idx.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+        idx.forEach { indices.put(it) }
+        indices.position(0)
+        indexCount = idx.size
+    }
+
+    fun draw(positionHandle: Int, normalHandle: Int) {
+        vertices.position(0); normals.position(0); indices.position(0)
+        GLES20.glEnableVertexAttribArray(positionHandle)
+        GLES20.glEnableVertexAttribArray(normalHandle)
+        GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, vertices)
+        GLES20.glVertexAttribPointer(normalHandle, 3, GLES20.GL_FLOAT, false, 0, normals)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indexCount, GLES20.GL_UNSIGNED_SHORT, indices)
+        GLES20.glDisableVertexAttribArray(positionHandle)
+        GLES20.glDisableVertexAttribArray(normalHandle)
+    }
+
+    private fun floatBuffer(data: FloatArray): FloatBuffer =
+        ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+            put(data); position(0)
+        }
 }
 
 private class SphereMesh(latitude: Int, longitude: Int) {
