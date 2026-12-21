@@ -10,15 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var previewView: PreviewView
-    private lateinit var overlay: FaceOverlay
+    private lateinit var avatarView: AvatarGLView
     private lateinit var status: TextView
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private var tracker: FaceTracker? = null
@@ -31,34 +28,28 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(16, 16, 24)
-        window.navigationBarColor = android.graphics.Color.rgb(16, 16, 24)
+        window.statusBarColor = android.graphics.Color.rgb(9, 10, 17)
+        window.navigationBarColor = android.graphics.Color.rgb(9, 10, 17)
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(android.graphics.Color.rgb(16, 16, 24))
+            setBackgroundColor(android.graphics.Color.rgb(9, 10, 17))
         }
-        previewView = PreviewView(this).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-        }
-        overlay = FaceOverlay(this)
+        avatarView = AvatarGLView(this)
         status = TextView(this).apply {
-            text = "Подготовка отслеживания лица…"
+            text = "Подготовка 3D-аватара…"
             textSize = 14f
             setTextColor(android.graphics.Color.WHITE)
             setPadding(24, 18, 24, 18)
             setBackgroundColor(0x99000000.toInt())
         }
-        root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
-        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        root.addView(avatarView, FrameLayout.LayoutParams(-1, -1))
         root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
 
         try {
-            tracker = FaceTracker(this) { points, message ->
-                runOnUiThread {
-                    overlay.setLandmarks(points)
-                    status.text = message
-                }
+            tracker = FaceTracker(this) { pose, message ->
+                avatarView.updatePose(pose)
+                runOnUiThread { status.text = message }
             }
         } catch (e: Exception) {
             status.text = "Не удалось загрузить модель: ${e.message}"
@@ -73,27 +64,37 @@ class MainActivity : AppCompatActivity() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also {
-                it.surfaceProvider = previewView.surfaceProvider
-            }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build()
             analysis.setAnalyzer(cameraExecutor) { image ->
-                tracker?.process(image)
-                image.close()
+                try {
+                    tracker?.process(image)
+                } finally {
+                    image.close()
+                }
             }
             try {
                 provider.unbindAll()
                 provider.bindToLifecycle(
-                    this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis
+                    this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis
                 )
-                if (tracker != null) status.text = "Камера запущена. Ищу лицо…"
+                if (tracker != null) status.text = "Камера запущена. Управляйте 3D-аватаром лицом."
             } catch (e: Exception) {
                 status.text = "Ошибка запуска камеры: ${e.message}"
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::avatarView.isInitialized) avatarView.onResume()
+    }
+
+    override fun onPause() {
+        if (::avatarView.isInitialized) avatarView.onPause()
+        super.onPause()
     }
 
     override fun onDestroy() {
