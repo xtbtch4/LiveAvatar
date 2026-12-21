@@ -33,7 +33,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
-    implementation("com.google.mediapipe:tasks-vision:0.10.21")
+    implementation("com.google.mediapipe:tasks-vision:0.10.21")\n    implementation("org.tensorflow:tensorflow-lite:2.17.0")
 }
 
 val faceLandmarkerFile = file("$projectDir/src/main/assets/face_landmarker.task")
@@ -63,4 +63,34 @@ tasks.register("downloadFaceLandmarkerModel") {
 
 tasks.named("preBuild") {
     dependsOn("downloadFaceLandmarkerModel")
+}
+
+
+val gnmGlrFile = file("$projectDir/src/main/assets/gnm_glr_small_v4.tflite")
+tasks.register("downloadGnmGlrModel") {
+    outputs.file(gnmGlrFile)
+    doLast {
+        if (!gnmGlrFile.exists() || gnmGlrFile.length() < 25_000_000L) {
+            gnmGlrFile.parentFile.mkdirs()
+            val tempFile = file("$projectDir/src/main/assets/gnm_glr_small_v4.tflite.download")
+            try {
+                URL("https://huggingface.co/google/glr-v4/resolve/main/v4_0/tflite/glr_head_small/model.tflite?download=true")
+                    .openStream().use { input ->
+                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                check(tempFile.length() > 25_000_000L) {
+                    "Downloaded GNM GLR-Small model is incomplete"
+                }
+                check(tempFile.renameTo(gnmGlrFile)) {
+                    "Could not move GNM GLR-Small model into assets"
+                }
+            } finally {
+                tempFile.delete()
+            }
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn("downloadGnmGlrModel")
 }
