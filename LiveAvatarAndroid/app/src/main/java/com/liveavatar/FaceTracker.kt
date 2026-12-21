@@ -2,6 +2,7 @@ package com.liveavatar
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import androidx.camera.core.ImageProxy
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -50,9 +51,20 @@ class FaceTracker(
                         (a shl 24) or (r shl 16) or (g shl 8) or b
                 }
             }
-            bitmap.setPixels(pixels, 0, proxy.width, 0, 0, proxy.width, proxy.height)
-            val result = landmarker.detect(BitmapImageBuilder(bitmap).build())
-            bitmap.recycle()
+            bitmap.setPixels(pixels, 0, 0, proxy.width, proxy.height)
+            val rotation = proxy.imageInfo.rotationDegrees
+            val inputBitmap = if (rotation != 0) {
+                val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+                Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                    .also { bitmap.recycle() }
+            } else {
+                bitmap
+            }
+            val result = try {
+                landmarker.detect(BitmapImageBuilder(inputBitmap).build())
+            } finally {
+                inputBitmap.recycle()
+            }
             val face = result.faceLandmarks().firstOrNull()
             if (face == null) {
                 onUpdate(emptyList(), "Лицо не обнаружено")
