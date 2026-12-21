@@ -33,7 +33,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
-    implementation("com.google.mediapipe:tasks-vision:0.10.21")\n    implementation("org.tensorflow:tensorflow-lite:2.17.0")
+    implementation("com.google.mediapipe:tasks-vision:0.10.21")
+    implementation("org.tensorflow:tensorflow-lite:2.17.0")
 }
 
 val faceLandmarkerFile = file("$projectDir/src/main/assets/face_landmarker.task")
