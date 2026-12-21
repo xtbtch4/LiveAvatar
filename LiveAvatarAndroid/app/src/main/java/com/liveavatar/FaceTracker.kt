@@ -51,7 +51,7 @@ class FaceTracker(
                         (a shl 24) or (r shl 16) or (g shl 8) or b
                 }
             }
-            bitmap.setPixels(pixels, 0, 0, proxy.width, proxy.height)
+            bitmap.setPixels(pixels, 0, proxy.width, 0, 0, proxy.width, proxy.height)
             val rotation = proxy.imageInfo.rotationDegrees
             val inputBitmap = if (rotation != 0) {
                 val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
