@@ -1,0 +1,220 @@
+package com.liveavatar
+
+import android.content.Context
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.ShortBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.cos
+import kotlin.math.sin
+
+data class AvatarPose(
+    val yaw: Float = 0f,
+    val pitch: Float = 0f,
+    val roll: Float = 0f,
+    val mouthOpen: Float = 0f,
+    val blink: Float = 0f
+)
+
+class AvatarGLView(context: Context) : GLSurfaceView(context) {
+    private val avatarRenderer = AvatarRenderer()
+    init {
+        setEGLContextClientVersion(2)
+        setRenderer(avatarRenderer)
+        renderMode = RENDERMODE_CONTINUOUSLY
+        preserveEGLContextOnPause = true
+    }
+    fun updatePose(pose: AvatarPose) { avatarRenderer.pose = pose }
+}
+
+private class AvatarRenderer : GLSurfaceView.Renderer {
+    @Volatile var pose = AvatarPose()
+    private var program = 0
+    private var positionHandle = 0
+    private var normalHandle = 0
+    private var mvpHandle = 0
+    private var modelHandle = 0
+    private var colorHandle = 0
+    private lateinit var sphere: SphereMesh
+    private val projection = FloatArray(16)
+    private val view = FloatArray(16)
+    private val vp = FloatArray(16)
+    private val model = FloatArray(16)
+    private val mvp = FloatArray(16)
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES20.glClearColor(0.035f, 0.04f, 0.065f, 1f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_CULL_FACE)
+        GLES20.glCullFace(GLES20.GL_BACK)
+        val vertex = """
+            uniform mat4 uMvp;
+            uniform mat4 uModel;
+            attribute vec3 aPosition;
+            attribute vec3 aNormal;
+            varying vec3 vNormal;
+            varying vec3 vPosition;
+            void main() {
+                vec4 world = uModel * vec4(aPosition, 1.0);
+                vPosition = world.xyz;
+                vNormal = normalize(mat3(uModel) * aNormal);
+                gl_Position = uMvp * vec4(aPosition, 1.0);
+            }
+        """.trimIndent()
+        val fragment = """
+            precision mediump float;
+            uniform vec4 uColor;
+            varying vec3 vNormal;
+            varying vec3 vPosition;
+            void main() {
+                vec3 lightDir = normalize(vec3(-0.35, 0.7, 1.0));
+                float diffuse = max(dot(normalize(vNormal), lightDir), 0.0);
+                float light = 0.48 + diffuse * 0.62;
+                gl_FragColor = vec4(uColor.rgb * light, uColor.a);
+            }
+        """.trimIndent()
+        program = linkProgram(vertex, fragment)
+        positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
+        normalHandle = GLES20.glGetAttribLocation(program, "aNormal")
+        mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
+        modelHandle = GLES20.glGetUniformLocation(program, "uModel")
+        colorHandle = GLES20.glGetUniformLocation(program, "uColor")
+        sphere = SphereMesh(28, 36)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        Matrix.perspectiveM(projection, 0, 34f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 40f)
+        Matrix.setLookAtM(view, 0, 0f, 0.1f, 7.2f, 0f, 0.05f, 0f, 0f, 1f, 0f)
+        Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        GLES20.glUseProgram(program)
+        val p = pose
+        Matrix.setIdentityM(model, 0)
+        Matrix.rotateM(model, 0, p.roll * 57.2958f, 0f, 0f, 1f)
+        Matrix.rotateM(model, 0, p.pitch * 57.2958f, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, p.yaw * 57.2958f, 0f, 1f, 0f)
+
+        // Neck and shoulders
+        draw(-0.0f, -1.22f, -0.02f, 0.43f, 0.62f, 0.38f, 0.52f, 0.34f, 0.28f)
+        draw(0f, -2.02f, -0.18f, 1.28f, 0.72f, 0.48f, 0.22f, 0.27f, 0.42f)
+        // Head
+        draw(0f, 0.05f, 0f, 1.02f, 1.35f, 0.78f, 0.72f, 0.55f, 0.48f)
+        // Hair cap
+        draw(0f, 0.92f, -0.02f, 1.02f, 0.55f, 0.79f, 0.12f, 0.10f, 0.18f)
+        // Ears
+        draw(-1.00f, 0.02f, 0.02f, 0.19f, 0.32f, 0.20f, 0.62f, 0.43f, 0.38f)
+        draw(1.00f, 0.02f, 0.02f, 0.19f, 0.32f, 0.20f, 0.62f, 0.43f, 0.38f)
+        // Eyes and pupils
+        val eyeScale = 1f - p.blink.coerceIn(0f, 1f) * 0.88f
+        draw(-0.40f, 0.31f, 0.67f, 0.205f, 0.17f * eyeScale + 0.025f, 0.105f, 0.96f, 0.95f, 0.90f)
+        draw(0.40f, 0.31f, 0.67f, 0.205f, 0.17f * eyeScale + 0.025f, 0.105f, 0.96f, 0.95f, 0.90f)
+        val pupilShift = (p.yaw * 0.10f).coerceIn(-0.07f, 0.07f)
+        draw(-0.40f + pupilShift, 0.30f, 0.765f, 0.082f, 0.095f * eyeScale + 0.012f, 0.055f, 0.16f, 0.12f, 0.20f)
+        draw(0.40f + pupilShift, 0.30f, 0.765f, 0.082f, 0.095f * eyeScale + 0.012f, 0.055f, 0.16f, 0.12f, 0.20f)
+        // Nose
+        draw(0f, -0.02f, 0.76f, 0.16f, 0.25f, 0.18f, 0.64f, 0.44f, 0.39f)
+        // Mouth: grows vertically when the real mouth opens
+        val mouthHeight = 0.035f + p.mouthOpen.coerceIn(0f, 1f) * 0.23f
+        draw(0f, -0.55f, 0.69f, 0.28f, mouthHeight, 0.075f, 0.20f, 0.055f, 0.075f)
+        // Brows
+        draw(-0.40f, 0.59f, 0.70f, 0.25f, 0.055f, 0.07f, 0.20f, 0.14f, 0.16f)
+        draw(0.40f, 0.59f, 0.70f, 0.25f, 0.055f, 0.07f, 0.20f, 0.14f, 0.16f)
+    }
+
+    private fun draw(x: Float, y: Float, z: Float, sx: Float, sy: Float, sz: Float, r: Float, g: Float, b: Float) {
+        val part = FloatArray(16)
+        Matrix.setIdentityM(part, 0)
+        Matrix.translateM(part, 0, x, y, z)
+        Matrix.scaleM(part, 0, sx, sy, sz)
+        val combined = FloatArray(16)
+        Matrix.multiplyMM(combined, 0, model, 0, part, 0)
+        Matrix.multiplyMM(mvp, 0, vp, 0, combined, 0)
+        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(modelHandle, 1, false, combined, 0)
+        GLES20.glUniform4f(colorHandle, r, g, b, 1f)
+        sphere.draw(positionHandle, normalHandle)
+    }
+
+    private fun linkProgram(vertex: String, fragment: String): Int {
+        fun compile(type: Int, source: String): Int {
+            val shader = GLES20.glCreateShader(type)
+            GLES20.glShaderSource(shader, source)
+            GLES20.glCompileShader(shader)
+            val status = IntArray(1)
+            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+            check(status[0] != 0) { GLES20.glGetShaderInfoLog(shader) }
+            return shader
+        }
+        val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
+        val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
+        val p = GLES20.glCreateProgram()
+        GLES20.glAttachShader(p, vs)
+        GLES20.glAttachShader(p, fs)
+        GLES20.glLinkProgram(p)
+        val status = IntArray(1)
+        GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, status, 0)
+        check(status[0] != 0) { GLES20.glGetProgramInfoLog(p) }
+        return p
+    }
+}
+
+private class SphereMesh(latitude: Int, longitude: Int) {
+    private val vertices: FloatBuffer
+    private val normals: FloatBuffer
+    private val indices: ShortBuffer
+    private val count: Int
+
+    init {
+        val v = ArrayList<Float>()
+        val n = ArrayList<Float>()
+        for (i in 0..latitude) {
+            val theta = Math.PI * i / latitude
+            for (j in 0..longitude) {
+                val phi = 2.0 * Math.PI * j / longitude
+                val x = (sin(theta) * cos(phi)).toFloat()
+                val y = cos(theta).toFloat()
+                val z = (sin(theta) * sin(phi)).toFloat()
+                v.add(x); v.add(y); v.add(z)
+                n.add(x); n.add(y); n.add(z)
+            }
+        }
+        val idx = ArrayList<Short>()
+        for (i in 0 until latitude) for (j in 0 until longitude) {
+            val a = (i * (longitude + 1) + j).toShort()
+            val b = (a.toInt() + longitude + 1).toShort()
+            idx.add(a); idx.add(b); idx.add((a.toInt() + 1).toShort())
+            idx.add((a.toInt() + 1).toShort()); idx.add(b); idx.add((b.toInt() + 1).toShort())
+        }
+        vertices = floatBuffer(v.toFloatArray())
+        normals = floatBuffer(n.toFloatArray())
+        indices = ByteBuffer.allocateDirect(idx.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+        idx.forEach { indices.put(it) }
+        indices.position(0)
+        count = idx.size
+    }
+
+    fun draw(positionHandle: Int, normalHandle: Int) {
+        vertices.position(0); normals.position(0); indices.position(0)
+        GLES20.glEnableVertexAttribArray(positionHandle)
+        GLES20.glEnableVertexAttribArray(normalHandle)
+        GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, vertices)
+        GLES20.glVertexAttribPointer(normalHandle, 3, GLES20.GL_FLOAT, false, 0, normals)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, count, GLES20.GL_UNSIGNED_SHORT, indices)
+        GLES20.glDisableVertexAttribArray(positionHandle)
+        GLES20.glDisableVertexAttribArray(normalHandle)
+    }
+
+    private fun floatBuffer(data: FloatArray): FloatBuffer =
+        ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+            put(data); position(0)
+        }
+}
