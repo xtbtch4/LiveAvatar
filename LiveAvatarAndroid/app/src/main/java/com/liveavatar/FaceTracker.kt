@@ -79,7 +79,7 @@ class FaceTracker(
             if (frameCounter % 3 == 0 && gnmRegressor != null) {
                 gnmReady = runCatching {
                     val points = face.map { it.x() to it.y() }
-                    gnmRegressor.predict(inputBitmap, points)?.points?.size == 729
+                    gnmRegressor?.predict(inputBitmap, points)?.points?.size == 729
                 }.getOrDefault(false)
             }
 
