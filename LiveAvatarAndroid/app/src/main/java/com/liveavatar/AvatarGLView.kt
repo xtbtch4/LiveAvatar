@@ -89,8 +89,8 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
-        Matrix.perspectiveM(projection, 0, 34f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 40f)
-        Matrix.setLookAtM(view, 0, 0f, 0.1f, 7.2f, 0f, 0.05f, 0f, 0f, 1f, 0f)
+        Matrix.perspectiveM(projection, 0, 48f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 40f)
+        Matrix.setLookAtM(view, 0, 0f, 0.15f, 7.8f, 0f, -0.48f, 0f, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
     }
 
@@ -104,15 +104,15 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(model, 0, p.yaw * 57.2958f, 0f, 1f, 0f)
 
         // Neck and shoulders
-        draw(-0.0f, -1.22f, -0.02f, 0.43f, 0.62f, 0.38f, 0.52f, 0.34f, 0.28f)
-        draw(0f, -2.02f, -0.18f, 1.28f, 0.72f, 0.48f, 0.22f, 0.27f, 0.42f)
+        draw(0f, -1.20f, -0.42f, 0.38f, 0.58f, 0.34f, 0.52f, 0.34f, 0.28f)
+        draw(0f, -2.02f, -0.48f, 1.28f, 0.72f, 0.42f, 0.22f, 0.27f, 0.42f)
         // Head
         draw(0f, 0.05f, 0f, 1.02f, 1.35f, 0.78f, 0.72f, 0.55f, 0.48f)
         // Hair cap
-        draw(0f, 0.92f, -0.02f, 1.02f, 0.55f, 0.79f, 0.12f, 0.10f, 0.18f)
+        draw(0f, 1.08f, -0.16f, 0.96f, 0.42f, 0.70f, 0.12f, 0.10f, 0.18f)
         // Ears
-        draw(-1.00f, 0.02f, 0.02f, 0.19f, 0.32f, 0.20f, 0.62f, 0.43f, 0.38f)
-        draw(1.00f, 0.02f, 0.02f, 0.19f, 0.32f, 0.20f, 0.62f, 0.43f, 0.38f)
+        draw(-0.98f, 0.02f, -0.02f, 0.16f, 0.27f, 0.16f, 0.62f, 0.43f, 0.38f)
+        draw(0.98f, 0.02f, -0.02f, 0.16f, 0.27f, 0.16f, 0.62f, 0.43f, 0.38f)
         // Eyes and pupils
         val eyeScale = 1f - p.blink.coerceIn(0f, 1f) * 0.88f
         draw(-0.40f, 0.31f, 0.67f, 0.205f, 0.17f * eyeScale + 0.025f, 0.105f, 0.96f, 0.95f, 0.90f)
@@ -126,8 +126,8 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         val mouthHeight = 0.035f + p.mouthOpen.coerceIn(0f, 1f) * 0.23f
         draw(0f, -0.55f, 0.69f, 0.28f, mouthHeight, 0.075f, 0.20f, 0.055f, 0.075f)
         // Brows
-        draw(-0.40f, 0.59f, 0.70f, 0.25f, 0.055f, 0.07f, 0.20f, 0.14f, 0.16f)
-        draw(0.40f, 0.59f, 0.70f, 0.25f, 0.055f, 0.07f, 0.20f, 0.14f, 0.16f)
+        draw(-0.40f, 0.57f, 0.66f, 0.20f, 0.035f, 0.045f, 0.20f, 0.14f, 0.16f)
+        draw(0.40f, 0.57f, 0.66f, 0.20f, 0.035f, 0.045f, 0.20f, 0.14f, 0.16f)
     }
 
     private fun draw(x: Float, y: Float, z: Float, sx: Float, sy: Float, sz: Float, r: Float, g: Float, b: Float) {
