@@ -89,7 +89,7 @@ class MainActivity : AppCompatActivity() {
                 provider.bindToLifecycle(
                     this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis
                 )
-                status.text = "Камера запущена. Ищу лицо…"
+                if (tracker != null) status.text = "Камера запущена. Ищу лицо…"
             } catch (e: Exception) {
                 status.text = "Ошибка запуска камеры: ${e.message}"
             }
