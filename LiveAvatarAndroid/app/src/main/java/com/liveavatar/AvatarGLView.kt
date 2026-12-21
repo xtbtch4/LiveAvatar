@@ -207,15 +207,17 @@ private class HeadMesh(latitude: Int, longitude: Int) {
                 val y = ny * 1.0f
                 // Project the nose bridge and tip into the same continuous surface.
                 val front = nz.coerceAtLeast(0f)
-                val bridge = kotlin.math.exp(-((x / 0.17f) * (x / 0.17f)) -
-                    (((y + 0.02f) / 0.48f) * ((y + 0.02f) / 0.48f)))
-                val tip = kotlin.math.exp(-((x / 0.22f) * (x / 0.22f)) -
-                    (((y + 0.18f) / 0.18f) * ((y + 0.18f) / 0.18f)))
+                val bridge = kotlin.math.exp(-((x / 0.145f) * (x / 0.145f)) -
+                    (((y + 0.02f) / 0.42f) * ((y + 0.02f) / 0.42f)))
+                val tip = kotlin.math.exp(-((x / 0.205f) * (x / 0.205f)) -
+                    (((y + 0.20f) / 0.155f) * ((y + 0.20f) / 0.155f)))
+                val alae = kotlin.math.exp(-(((kotlin.math.abs(x) - 0.145f) / 0.075f).let { it * it }) -
+                    (((y + 0.27f) / 0.105f).let { it * it }))
                 val cheek = kotlin.math.exp(-(((kotlin.math.abs(x) - 0.48f) / 0.20f).let { it * it }) -
                     (((y + 0.18f) / 0.25f).let { it * it }))
-                val z = nz + front * (0.12f * bridge + 0.20f * tip + 0.035f * cheek)
+                val z = nz + front * (0.16f * bridge + 0.34f * tip + 0.075f * alae + 0.035f * cheek)
                 positions.add(x); positions.add(y); positions.add(z)
-                val normal = floatArrayOf(nx, ny, nz + front * (0.25f * bridge + 0.35f * tip))
+                val normal = floatArrayOf(nx, ny, nz + front * (0.34f * bridge + 0.62f * tip + 0.12f * alae))
                 val length = kotlin.math.sqrt(normal.sumOf { (it * it).toDouble() }).toFloat().coerceAtLeast(0.001f)
                 normalData.add(normal[0] / length)
                 normalData.add(normal[1] / length)
