@@ -64,24 +64,23 @@ class FaceTracker(
                     .also { bitmap.recycle() }
             } else bitmap
 
-            val result = try {
-                landmarker.detect(BitmapImageBuilder(inputBitmap).build())
-            } finally {
-                inputBitmap.recycle()
-            }
+            val result = landmarker.detect(BitmapImageBuilder(inputBitmap).build())
             val face = result.faceLandmarks().firstOrNull()
             if (face == null) {
+                inputBitmap.recycle()
                 onUpdate(AvatarPose(), "Лицо не обнаружено")
                 return
             }
 
+            // GLR must read the camera bitmap before it is recycled.
             frameCounter++
             if (frameCounter % 3 == 0 && gnmRegressor != null) {
                 gnmReady = runCatching {
                     val points = face.map { it.x() to it.y() }
-                    gnmRegressor?.predict(inputBitmap, points)?.points?.size == 729
+                    gnmRegressor.predict(inputBitmap, points)?.points?.size == 729
                 }.getOrDefault(false)
             }
+            inputBitmap.recycle()
 
             fun dist(a: Int, b: Int): Float {
                 val dx = face[a].x() - face[b].x()
