@@ -37,25 +37,36 @@ class FaceTracker(
 
     fun process(proxy: ImageProxy) {
         try {
-            val plane = proxy.planes[0]
-            val buffer: ByteBuffer = plane.buffer
-            buffer.rewind()
-            val bitmap = Bitmap.createBitmap(proxy.width, proxy.height, Bitmap.Config.ARGB_8888)
+            val yPlane = proxy.planes[0]
+            val uPlane = proxy.planes[1]
+            val vPlane = proxy.planes[2]
+            val yBuffer = yPlane.buffer
+            val uBuffer = uPlane.buffer
+            val vBuffer = vPlane.buffer
+            val yRowStride = yPlane.rowStride
+            val uvRowStride = uPlane.rowStride
+            val uvPixelStride = uPlane.pixelStride
             val pixels = IntArray(proxy.width * proxy.height)
-            val rowStride = plane.rowStride
-            val pixelStride = plane.pixelStride
+
+            // ImageProxy YUV_420_888 has separate Y, U and V planes.
+            // Reading plane[0] as RGBA produces a corrupt frame and prevents MediaPipe detection.
             for (y in 0 until proxy.height) {
-                val rowStart = y * rowStride
+                val yRow = y * yRowStride
+                val uvRow = (y shr 1) * uvRowStride
                 for (x in 0 until proxy.width) {
-                    val i = rowStart + x * pixelStride
-                    val r = buffer.get(i).toInt() and 0xff
-                    val g = buffer.get(i + 1).toInt() and 0xff
-                    val b = buffer.get(i + 2).toInt() and 0xff
-                    val a = buffer.get(i + 3).toInt() and 0xff
+                    val yValue = (yBuffer.get(yRow + x).toInt() and 0xff) - 16
+                    val uvOffset = uvRow + (x shr 1) * uvPixelStride
+                    val uValue = (uBuffer.get(uvOffset).toInt() and 0xff) - 128
+                    val vValue = (vBuffer.get(uvOffset).toInt() and 0xff) - 128
+                    val yy = (yValue.coerceAtLeast(0) * 1192)
+                    val r = ((yy + 1634 * vValue).coerceIn(0, 262143) shr 10)
+                    val g = ((yy - 833 * vValue - 400 * uValue).coerceIn(0, 262143) shr 10)
+                    val b = ((yy + 2066 * uValue).coerceIn(0, 262143) shr 10)
                     pixels[y * proxy.width + x] =
-                        (a shl 24) or (r shl 16) or (g shl 8) or b
+                        (0xff shl 24) or (r shl 16) or (g shl 8) or b
                 }
             }
+            val bitmap = Bitmap.createBitmap(proxy.width, proxy.height, Bitmap.Config.ARGB_8888)
             bitmap.setPixels(pixels, 0, proxy.width, 0, 0, proxy.width, proxy.height)
             val rotation = proxy.imageInfo.rotationDegrees
             val inputBitmap = if (rotation != 0) {
